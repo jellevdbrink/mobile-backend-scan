@@ -43,6 +43,43 @@ from the CNAME chain and the ASN lists in `config.py`). Only DNS lookups are mad
 | `first-party` | IP at a colocation provider, or in an AS whose name matches the developer |
 | `unknown` | anything else, including hosts that don't resolve |
 
-Differences from the paper: WHOIS is replaced by owners checked by hand in `DOMAIN_OWNERS`
-(WHOIS hides about half of the owners now), and the AS-name match for first-party is our
-addition. The script prints the ASes of `unknown` hosts so they can be sorted into the lists.
+## Differences from the paper
+
+What we do differently from SkyWalker (Alrawi et al. 2019, sections 4.1–4.2), and why.
+
+**Extracting backends**
+- *Static string search instead of program analysis.* SkyWalker follows network API calls in
+  the Java code (static analysis, then instrumented dynamic analysis) to find the URLs an app
+  actually requests. We search every file in the APK for `http(s)://` strings. That gives
+  hosts the app may never contact (links, leftover code), and it misses URLs built at runtime.
+  It does find hosts in Unity games' `global-metadata.dat`, which Java-only analysis can't see.
+- *Noise filters.* We drop documentation, placeholder, store/social and staging hosts
+  (`NOISE_*` in `config.py`). The paper doesn't describe a step like this.
+
+**Labeling (Algorithm 1)**
+- *SDK list instead of the `lib` flag.* The paper marks a backend third-party when it was
+  extracted from SDK code found with LibScout (`lib`), or when its domain is on the SDK list.
+  We only have the domain check, against a list we keep by hand (`SDK_DOMAINS`).
+- *No same-vendor exception.* The paper doesn't count an SDK as third-party if the
+  developer made it themselves (e.g. a Google app calling Google services). We don't check
+  this. It should be rare among games; fix such cases by hand in `DEV_TOKENS_OVERRIDE` /
+  `DOMAIN_OWNERS`.
+- *Owners checked by hand instead of WHOIS.* The paper's `owner()` reads WHOIS, MaxMind and
+  ASN records. We set owners by hand in `DOMAIN_OWNERS`: WHOIS now hides about half of the
+  owners, and the rest often give a legal name that differs from the brand. At least every
+  host that shows a PHP version gets checked by hand.
+- *Our own provider lists.* The paper builds its cloud/CDN (CP) and colocation (Colo) lists
+  from the ipcat datacenter dataset (domains, network prefixes and ASNs). We use ASN lists
+  we maintain ourselves, plus a check of the CNAME chain against `CLOUD_SUFFIXES`. Like the
+  paper, we use Team Cymru for IP → ASN.
+- *One IPv4 address per host.* Only the ASN of the first A record is used. IPv6 and hosts
+  spread across several networks are not looked at separately.
+- *No proof of ownership for hybrid.* As in the paper, any host on a cloud/CDN network
+  becomes `hybrid`, so hosts that aren't the developer's (e.g. a university website on
+  CloudFront) can end up there too. We handle this by checking PHP-exposing hosts by hand
+  and, if needed, repeating the analysis on hosts with developer evidence only (`first-party?`
+  / `hybrid?` in `backends.csv`).
+- *AS-name match (our addition).* A host in an AS whose name contains the developer's name
+  is `first-party`. The paper only uses the Colo list for this.
+
+The script prints the ASes of `unknown` hosts so they can be sorted into the lists.
