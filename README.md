@@ -11,6 +11,7 @@ Cloud Networking course project on PHP patch adoption in mobile app backends.
 pip install -r requirements.txt
 mkdir apks          # put .apk / .xapk / .apkm files here
 python extract_backends.py
+python label_backends.py   # final labels: DNS -> IP -> ASN (Algorithm 1)
 ```
 
 ## Output
@@ -30,17 +31,18 @@ python extract_backends.py
 | `cloud-unknown` | cloud-platform host with no clear owner |
 | `unknown` | everything else, listed in `unknown_domains.csv` |
 
-Labels with `?` are candidates: the final first-party/hybrid split follows the paper's
-Algorithm 1, based on the IP address and network (ASN) of each host.
+Labels with `?` are candidates. `label_backends.py` makes the final call with the paper's
+Algorithm 1 and writes `labeled_backends.csv`: for each host the CNAME chain, IPv4 addresses,
+ASN and AS name (Team Cymru, over DNS) and network type (`cloud` / `cdn` / `colo` / `other`,
+from the CNAME chain and the ASN lists in `config.py`). Only DNS lookups are made.
 
-## What is scanned
+| Final label | Rule (checked in this order) |
+|---|---|
+| `third-party` | known SDK host, or domain marked `third-party` in `DOMAIN_OWNERS` |
+| `hybrid` | IP at a cloud / hosting provider or CDN |
+| `first-party` | IP at a colocation provider, or in an AS whose name matches the developer |
+| `unknown` | anything else, including hosts that don't resolve |
 
-`classes*.dex` (app code), `resources.arsc` and `res/*.xml` (string resources) and `assets/`
-(including Unity's `global-metadata.dat`, where a Unity game's own URLs live). Native `lib/*.so`
-files are skipped unless `INCLUDE_NATIVE = True` in `config.py`.
-
-## Limitations
-
-Static extraction only finds URLs stored as complete strings. Hosts built at runtime, or
-loaded from a remote config, are missed; a dynamic capture (e.g. PCAPdroid in an emulator)
-of a subset of apps shows how many.
+Differences from the paper: WHOIS is replaced by owners checked by hand in `DOMAIN_OWNERS`
+(WHOIS hides about half of the owners now), and the AS-name match for first-party is our
+addition. The script prints the ASes of `unknown` hosts so they can be sorted into the lists.

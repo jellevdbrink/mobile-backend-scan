@@ -1,5 +1,5 @@
 """
-Settings and domain lists for extract_backends.py.
+Settings and domain lists for extract_backends.py and label_backends.py.
 
 This is the file you edit as you analyse more apps:
   * a domain shows up in unknown_domains.csv and belongs to an SDK -> add it to SDK_DOMAINS
@@ -12,6 +12,19 @@ APK_DIR = "apks"                      # folder with .apk / .xapk / .apkm files
 OUTPUT_CSV = "backends.csv"           # one row per (app, host)
 UNKNOWN_CSV = "unknown_domains.csv"   # domains without a label, most common first
 INCLUDE_NATIVE = False                # also scan lib/*.so (gave only noise in the pilot)
+LABELED_CSV = "labeled_backends.csv"  # backends.csv + DNS/ASN columns + final_label
+
+# --- label_backends.py: lookups ------------------------------------------------------------
+DNS_DELAY = 0.1     # seconds between hosts
+
+# Owner of a registrable domain, checked by hand (WHOIS, website imprint, Play Store developer
+# page). Replaces the paper's automatic WHOIS step: about half of the registrants are hidden,
+# and the rest often use a legal name that differs from the brand.
+# "third-party" -> third-party; "developer" -> labeled by network (documents the manual check).
+DOMAIN_OWNERS = {
+    # "supercent.net": "developer",
+    # "someanalytics.io": "third-party",
+}
 
 # If the developer name can't be read from the package name, set it here.
 # package name -> words that appear in the developer's own hostnames
@@ -68,6 +81,29 @@ CLOUD_SUFFIXES = {
     "aliyuncs.com": "Alibaba Cloud", "herokuapp.com": "Heroku",
     "vercel.app": "Vercel", "netlify.app": "Netlify",
     "supabase.co": "Supabase", "playfabapi.com": "PlayFab",
+}
+
+# --- networks (ASNs) for Algorithm 1: cloud/CDN -> hybrid, colocation -> first-party ----------
+# Hosts on any other network become "unknown"; label_backends.py prints those ASes to sort here.
+CLOUD_ASNS = {
+    16509: "Amazon AWS", 14618: "Amazon AWS", 8987: "Amazon AWS",
+    15169: "Google", 396982: "Google Cloud", 19527: "Google",
+    8075: "Microsoft Azure", 8068: "Microsoft",
+    45102: "Alibaba Cloud", 37963: "Alibaba Cloud",
+    132203: "Tencent Cloud", 45090: "Tencent Cloud",
+    55990: "Huawei Cloud", 136907: "Huawei Cloud",
+    31898: "Oracle Cloud",
+    14061: "DigitalOcean", 63949: "Linode/Akamai", 20473: "Vultr",
+    16276: "OVH", 24940: "Hetzner", 51167: "Contabo",
+    8560: "IONOS", 26496: "GoDaddy",
+}
+# A CDN hides where the origin runs, but the developer still manages the software behind it.
+CDN_ASNS = {
+    13335: "Cloudflare", 20940: "Akamai", 16625: "Akamai", 54113: "Fastly",
+    19551: "Imperva/Incapsula", 60068: "CDN77",
+}
+COLO_ASNS = {
+    # fill in from the printed list, e.g. Equinix, Digital Realty, ...
 }
 
 # --- noise: never real backends -----------------------------------------------------------

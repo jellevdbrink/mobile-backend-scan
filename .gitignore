@@ -1,3 +1,4 @@
 apks/
 .venv/
 .vscode/
+__pycache__/
