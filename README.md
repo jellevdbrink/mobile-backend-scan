@@ -12,6 +12,7 @@ pip install -r requirements.txt
 mkdir apks          # put .apk / .xapk / .apkm files here
 python extract_backends.py
 python label_backends.py   # final labels: DNS -> IP -> ASN (Algorithm 1)
+python fingerprint.py      # snapshot: Server / X-Powered-By per host
 ```
 
 ## Output
@@ -20,6 +21,20 @@ python label_backends.py   # final labels: DNS -> IP -> ASN (Algorithm 1)
   SDK or cloud platform, number of occurrences, and the files it was found in.
 - `unknown_domains.csv` – domains the script couldn't label, sorted by how many apps
   contain them. Sort these into `config.py`.
+- `snapshots/fingerprints_<date>.csv` – one row per host: HTTP status,
+  `Server`, `X-Powered-By`, the PHP version in them (`php_version`, plus a distro suffix
+  such as `-1+deb12u1` in `php_suffix`) or an error (`dns`, `refused`, `tls`, `timeout`,
+  `connection`). Join with `labeled_backends.csv` on `host`.
+
+## Fingerprinting rules
+
+`fingerprint.py` sends one ordinary HTTPS GET for `/` per host: no redirects
+followed, response body not downloaded, identifiable User-Agent with contact/opt-out info
+(fill in `USER_AGENT` in `config.py`; the script refuses to run without it), 2 s between
+hosts. Hosts in `OPT_OUT` are skipped. No exploit payloads, no PHP2Shell probes, no other
+paths. Only a header value containing `PHP/` counts as a PHP version; a hidden version stays
+empty (= unknown). Distro packages may have the fix backported without a new version number,
+and caching plugins can overwrite `X-Powered-By`.
 
 ## Labels
 
@@ -82,4 +97,11 @@ What we do differently from SkyWalker (Alrawi et al. 2019, sections 4.1–4.2), 
 - *AS-name match (our addition).* A host in an AS whose name contains the developer's name
   is `first-party`. The paper only uses the Colo list for this.
 
-The script prints the ASes of `unknown` hosts so they can be sorted into the lists.
+**Fingerprinting (phase 3)**
+- *One HTTP request instead of a scan.* SkyWalker pings hosts, scans all common ports, grabs
+  banners, collects TLS configurations and runs Nessus, sqlmap and Acunetix. We send one GET
+  on port 443 and only read the `Server` / `X-Powered-By` headers, so we only see PHP
+  versions that the web server announces, and only on HTTPS.
+- *Certificates are not verified*, so a broken certificate doesn't hide the banner.
+
+`label_backends.py` prints the ASes of `unknown` hosts so they can be sorted into the lists.

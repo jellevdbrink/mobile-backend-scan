@@ -1,5 +1,5 @@
 """
-Settings and domain lists for extract_backends.py and label_backends.py.
+Settings and domain lists for extract_backends.py, label_backends.py and fingerprint.py.
 
 This is the file you edit as you analyse more apps:
   * a domain shows up in unknown_domains.csv and belongs to an SDK -> add it to SDK_DOMAINS
@@ -30,6 +30,18 @@ DOMAIN_OWNERS = {
 # package name -> words that appear in the developer's own hostnames
 DEV_TOKENS_OVERRIDE = {
     # "com.example.mygame": ["examplestudio"],
+}
+
+# --- fingerprint.py: snapshot --------------------------------------------------------------
+SNAPSHOT_DIR = "snapshots"   # one CSV per run: snapshots/fingerprints_<date>.csv
+REQUEST_DELAY = 2.0          # seconds between hosts (throttling)
+REQUEST_TIMEOUT = 10         # seconds
+# Identifiable User-Agent: say who we are and how to reach us / opt out (fill in before running).
+USER_AGENT = ("mobile-backend-scan/1.0 (university research on PHP patching in mobile app "
+              "backends; one request per host; contact/opt-out: j.h.vandenbrink@student.utwente.nl)")
+# Hosts whose owners asked not to be scanned (suffix match, like SDK_DOMAINS).
+OPT_OUT = {
+    # "example-backend.com",
 }
 
 # --- known SDKs / vendors (-> third-party) ------------------------------------------------
