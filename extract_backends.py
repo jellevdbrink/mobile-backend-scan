@@ -119,6 +119,10 @@ def developer_tokens(package):
 
 def label(host, tokens, in_game_code):
     """Preliminary label. '?' = candidate; Algorithm 1 (IP/ASN lookup) makes the final call."""
+    # SDK first: a known SDK host stays third-party, even if it contains the developer's name
+    sdk = match_suffix(config.SDK_DOMAINS, host)
+    if sdk:
+        return "third-party", sdk
     cloud = match_suffix(config.CLOUD_SUFFIXES, host)
     owned = any(token in host for token in tokens)
     if cloud:
@@ -126,9 +130,6 @@ def label(host, tokens, in_game_code):
         return ("hybrid?" if owned or in_game_code else "cloud-unknown"), cloud
     if owned:
         return "first-party?", ""
-    sdk = match_suffix(config.SDK_DOMAINS, host)
-    if sdk:
-        return "third-party", sdk
     return "unknown", ""
 
 
@@ -138,7 +139,7 @@ def main():
     apk_files = sorted(p for p in Path(config.APK_DIR).iterdir()
                        if p.suffix.lower() in {".apk", ".xapk", ".apkm"})
     rows = []
-    unknown = Counter()
+    unknown = defaultdict(set)   # domain -> packages that contain it
 
     for path in apk_files:
         package, found = scan_app(path)
@@ -150,7 +151,7 @@ def main():
             in_game_code = any(s.endswith("global-metadata.dat") for s in info["sources"])
             host_label, sdk = label(host, tokens, in_game_code)
             if host_label == "unknown":
-                unknown[domain] += 1
+                unknown[domain].add(package)
             rows.append({
                 "package": package,
                 "host": host,
@@ -171,7 +172,8 @@ def main():
     with open(config.UNKNOWN_CSV, "w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["domain", "apps"])
-        writer.writerows(unknown.most_common())
+        for domain, packages in sorted(unknown.items(), key=lambda kv: -len(kv[1])):
+            writer.writerow([domain, len(packages)])
 
     print(f"\n{len(rows)} rows -> {config.OUTPUT_CSV}")
     for name, n in Counter(r["label"] for r in rows).most_common():
